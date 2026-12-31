@@ -9,7 +9,8 @@ Useful when you want your liked tracks as **normal local songs** instead of deal
 ## Requirements
 
 - **Windows** (for the pre-built release).
-- [**FFmpeg**](https://ffmpeg.org/download.html) installed and available on your system `PATH` (needed for YouTube download / re-encode).
+- [**FFmpeg**](https://ffmpeg.org/download.html) installed and available on your system `PATH` (needed for YouTube download / re-encode): `winget install Gyan.FFmpeg`
+- A **JavaScript runtime** for YouTube downloads — [**Deno**](https://deno.com/) is recommended (`winget install DenoLand.Deno`), Node.js 22+ also works. Since late 2025 YouTube makes yt-dlp solve a JavaScript challenge before it hands out audio; without a runtime every download fails with *"Requested format is not available"*. The status badges in the bottom-right of the app show whether FFmpeg and a runtime were found.
 - **Spotify** desktop or mobile, with **Local files** enabled (see below).
 
 ---
@@ -41,7 +42,7 @@ Release zip contains `dist\SpotifyLocalSong\` — run `SpotifyLocalSong.exe` and
 2. **Pick a track** in the sidebar to edit **Title / Artist / Album** and **cover**.
 3. **Save** — Writes **ID3v2.3** tags (what Spotify expects for local files). If the title is valid as a filename, the file may be renamed to match.
 4. **Add MP3s** — Use **Add Local MP3** or copy files into that folder yourself.
-5. **YouTube URL** — Paste a link and **Download**. The app only grabs **one** video (not a full playlist). **YouTube often blocks bots:** use **YouTube cookies (bot fix)** — pick the browser where you are signed into YouTube (Chrome, Edge, etc.), or a **`cookies.txt`** file (Netscape format, see [yt-dlp wiki](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies)). If download still fails, close the browser completely and try again, or use `cookies.txt`.
+5. **YouTube URL** — Paste a YouTube or YouTube Music link in the bar at the top and press **Enter** (or **Download**). You can keep pasting links while one is downloading; they queue up. The app grabs **one** video (not a full playlist), converts it to a 192 kbps MP3, tags title/artist (it splits "Artist - Song" titles and strips "(Official Video)" etc.) and embeds the thumbnail as square cover art. If YouTube says *"Sign in to confirm you're not a bot"*, set **Sign-in cookies** to **Firefox** (signed into YouTube) or load a **`cookies.txt`** file (Netscape format, see [yt-dlp wiki](https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-cookies)). Chrome/Edge/Brave lock their cookies on Windows, so the app automatically retries without them if they can't be read.
 
 **Playlist URLs:** Only the **first / linked video** is downloaded (`noplaylist`); use a direct watch URL for a specific track if in doubt.
 
