@@ -42,6 +42,9 @@ _JS_RUNTIME_BINARIES = (("deno", "deno"), ("node", "node"), ("quickjs", "qjs"), 
 # Chromium browsers on Windows encrypt cookies with a key only the browser itself can read
 CHROMIUM_BROWSERS = {"chrome", "edge", "brave", "opera", "vivaldi", "chromium"}
 
+# Player clients that usually still answer when YouTube says "confirm you're not a bot"
+FALLBACK_PLAYER_CLIENTS = ["web_embedded", "tv_simply", "mweb"]
+
 _JUNK_TITLE_RE = re.compile(
     r"\s*[\(\[]\s*(official\s*(music\s*)?(video|audio|visuali[sz]er|lyric(s)?\s*video)|"
     r"lyric(s)?(\s*video)?|audio|visuali[sz]er|hd|hq|4k|mv|m/v|video\s*oficial|"
@@ -226,13 +229,19 @@ def _is_cookie_error(exc):
     return False
 
 
+def _is_bot_check(msg):
+    low = str(msg).lower()
+    return "sign in to confirm" in low and "not a bot" in low
+
+
 def _friendly_error(msg):
     low = msg.lower()
     msg = re.sub(r"^ERROR:\s*", "", msg.strip())
     hints = []
     if "sign in to confirm" in low or "not a bot" in low:
-        hints.append("YouTube wants you to be signed in. Pick 'Firefox' under Sign-in cookies "
-                     "(log into YouTube in Firefox first) or load a cookies.txt file.")
+        hints.append("YouTube is blocking this connection. Wait a few minutes and try again, or "
+                     "sign in: load a cookies.txt file, or pick 'Firefox' under Sign-in cookies "
+                     "(Firefox must be installed and logged into YouTube).")
     if "requested format is not available" in low or "n challenge" in low or "only images are available" in low:
         runtime, _ = find_js_runtime()
         if not runtime:
@@ -308,7 +317,7 @@ def download_audio(url, output_folder, on_success=None, on_error=None, on_progre
         if d.get("status") == "started" and d.get("postprocessor") == "ExtractAudio":
             report(0.88, "Converting to MP3…")
 
-    def build_opts(temp_dir, use_cookies):
+    def build_opts(temp_dir, use_cookies, player_clients=None):
         opts = {
             "format": "bestaudio/best",
             "outtmpl": os.path.join(temp_dir, "%(id)s.%(ext)s"),
@@ -335,6 +344,10 @@ def download_audio(url, output_folder, on_success=None, on_error=None, on_progre
             "postprocessor_args": {"extractaudio": ["-ar", "44100", "-ac", "2", "-map_metadata", "-1"]},
         }
         opts.update(_js_runtime_options())
+        if player_clients:
+            opts["extractor_args"] = {"youtube": {"player_client": player_clients}}
+            # These clients often only offer audio muxed with video; 720p already has the best audio
+            opts["format"] = "bestaudio/best[height<=720]/best"
         if use_cookies:
             if cookiefile and os.path.isfile(cookiefile):
                 opts["cookiefile"] = cookiefile
@@ -343,8 +356,16 @@ def download_audio(url, output_folder, on_success=None, on_error=None, on_progre
         return opts
 
     def extract(temp_dir, use_cookies):
-        with yt_dlp.YoutubeDL(build_opts(temp_dir, use_cookies)) as ydl:
-            info = ydl.extract_info(url, download=True)
+        try:
+            with yt_dlp.YoutubeDL(build_opts(temp_dir, use_cookies)) as ydl:
+                info = ydl.extract_info(url, download=True)
+        except Exception as e:
+            if not _is_bot_check(e) or cancel_event.is_set():
+                raise
+            report(None, "YouTube blocked the request, trying another way…")
+            opts = build_opts(temp_dir, use_cookies, FALLBACK_PLAYER_CLIENTS)
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                info = ydl.extract_info(url, download=True)
         if info.get("_type") == "playlist" and info.get("entries"):
             info = next(e for e in info["entries"] if e)
         return info

@@ -2,4 +2,4 @@ customtkinter>=5.2.0
 mutagen>=1.47.0
 Pillow>=10.0.0
 # [default] pulls in yt-dlp-ejs, which YouTube downloads need since late 2025
-yt-dlp[default]>=2025.11.12
+yt-dlp[default]>=2026.12.12
